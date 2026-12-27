@@ -363,6 +363,32 @@
       .tile canvas[hidden] {
         display: none;
       }
+      #inapp {
+        margin: 16px 0 24px;
+        padding: 16px;
+        border-radius: 12px;
+        background: #e3f1fa;
+      }
+      #inapp p {
+        margin: 0;
+        color: var(--ink);
+      }
+      #leave {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 48px;
+        margin: 12px 0;
+        border-radius: 12px;
+        background: var(--ink);
+        color: #fff;
+        font-weight: 700;
+        text-decoration: none;
+        touch-action: manipulation;
+      }
+      #leave:active {
+        transform: scale(0.97);
+      }
     </style>
   </head>
   <body>
@@ -372,6 +398,14 @@
     </header>
     <section id="s1">
       <h1 tabindex="-1">Who got groomed?</h1>
+      <div id="inapp" hidden>
+        <p>
+          <span id="appname">This app</span> can't save or send cards. Open this page in your normal browser
+          first.
+        </p>
+        <a id="leave">Open in browser</a>
+        <p>If nothing happens, tap the three dots at the top, then "Open in Chrome".</p>
+      </div>
       <p>Add two photos. They stay on your phone.</p>
       <div class="photos">
         <div class="tile" id="tb">
@@ -468,7 +502,7 @@
       <h1 tabindex="-1" id="done">It's ready</h1>
       <p id="time"></p>
       <img id="card" alt="Finished report card" />
-      <p class="hint">Button not working? Press and hold the picture to save it.</p>
+      <p class="hint" id="tip">Button not working? Press and hold the picture to save it.</p>
       <button class="link" id="again" type="button">Make another one</button>
     </section>
     <div class="bar">
@@ -673,6 +707,17 @@
         i.onkeydown = (e) => {
           if (e.key == "Enter") i.blur();
         };
+      // Android in-app browsers (Instagram, Facebook) block downloads and sharing without any error
+      const ua = navigator.userAgent;
+      const inApp = /Android/.test(ua) && /; wv\)|Instagram|FBA[NV]/.test(ua) && !navigator.canShare;
+      if (inApp) {
+        if (/Instagram/.test(ua)) $("appname").textContent = "Instagram";
+        $("leave").href =
+          `intent://${location.host}${location.pathname}#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end`;
+        $("tip").textContent =
+          "This browser can't save the card. Open the page in your normal browser and make it there.";
+        $("inapp").hidden = false;
+      }
       // the card itself
       function draw() {
         const cv = document.createElement("canvas");
@@ -836,7 +881,15 @@
         const sh = n == 3 && canShare();
         $("save").hidden = !sh;
         $("go").textContent =
-          n == 1 ? "Next" : n == 2 ? "Make the card" : sh ? "Send to owner" : "Save picture";
+          n == 1
+            ? "Next"
+            : n == 2
+              ? "Make the card"
+              : sh
+                ? "Send to owner"
+                : inApp
+                  ? "Open in browser"
+                  : "Save picture";
         scrollTo(0, 0);
         $("s" + n)
           .querySelector("h1")
@@ -870,6 +923,7 @@
           }
           return;
         }
+        if (inApp) return $("leave").click();
         if (!canShare()) return save();
         try {
           await navigator.share({ files: [file()] });
